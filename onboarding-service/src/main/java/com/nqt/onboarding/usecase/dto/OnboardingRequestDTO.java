@@ -52,4 +52,7 @@ public class OnboardingRequestDTO {
 
     // Cờ tùy chọn: true nếu muốn sinh task nhanh từ DynamicTaskPool thay vì gọi Groq AI
     private Boolean useTemplate;
+
+    // Thời gian khởi tạo tùy chọn (dành cho automation seed trải dài lịch sử)
+    private java.time.LocalDateTime createdAt;
 }

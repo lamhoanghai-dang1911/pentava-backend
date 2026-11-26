@@ -14,10 +14,16 @@ import java.util.List;
 @AllArgsConstructor
 public class SeedUsersRequestDTO {
 
-    @Schema(description = "Danh sách các email cần tự động hóa quy trình", example = "[\"user1@gmail.com\", \"user2@gmail.com\"]")
+    @Schema(description = "Danh sách người dùng kèm tên (Ưu tiên dùng)", example = "[{\"email\": \"user1@gmail.com\", \"name\": \"Nguyễn Văn An\"}]")
+    private List<SeedUserItemDTO> users;
+
+    @Schema(description = "Danh sách email (tương thích ngược)", example = "[\"user1@gmail.com\", \"user2@gmail.com\"]")
     private List<String> emails;
 
-    @Schema(description = "Mật khẩu mặc định cho tài khoản mới tạo (nếu để trống sẽ là User@123)", example = "User@123")
+    @Schema(description = "Số ngày muốn rải dữ liệu về quá khứ (mặc định 14 ngày)", example = "14")
+    private Integer spreadDays;
+
+    @Schema(description = "Mật khẩu mặc định cho tài khoản mới tạo (mặc định: User@123)", example = "User@123")
     private String defaultPassword;
 
     @Schema(description = "Tự động kích hoạt mua gói cước và nạp/tiêu Ruby để hiển thị Dashboard", example = "true")

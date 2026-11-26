@@ -28,6 +28,7 @@ public class ShopPurchaseInteractor implements ShopPurchaseInputPort {
     private final UserWalletRepository userWalletRepository;
     private final PurchaseTransactionRepository purchaseTransactionRepository;
     private final SkinServiceGateway skinServiceGateway;
+    private final com.nqt.shop.infrastructure.security.CurrentUserProvider currentUserProvider;
     @org.springframework.context.annotation.Lazy
     private final com.nqt.shop.usecase.boundary.CashflowInputPort cashflowInputPort;
 
@@ -63,9 +64,13 @@ public class ShopPurchaseInteractor implements ShopPurchaseInputPort {
             ));
         }
 
+        LocalDateTime now = (currentUserProvider != null && currentUserProvider.getCustomTimestamp().isPresent())
+                ? currentUserProvider.getCustomTimestamp().get()
+                : LocalDateTime.now();
+
         // Trừ tiền trong ví
         wallet.setRubyBalance(wallet.getRubyBalance() - item.getPriceRuby());
-        wallet.setUpdatedAt(LocalDateTime.now());
+        wallet.setUpdatedAt(now);
         userWalletRepository.save(wallet);
 
         // Lưu lịch sử giao dịch mua đồ
@@ -73,7 +78,7 @@ public class ShopPurchaseInteractor implements ShopPurchaseInputPort {
                 .userId(userId)
                 .skinItemId(item.getSkinItemId())
                 .priceRuby(item.getPriceRuby())
-                .purchasedAt(LocalDateTime.now())
+                .purchasedAt(now)
                 .build();
         purchaseTransactionRepository.save(purchase);
 

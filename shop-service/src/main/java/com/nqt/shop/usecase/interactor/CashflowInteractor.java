@@ -49,6 +49,7 @@ public class CashflowInteractor implements CashflowInputPort {
     private final PurchaseTransactionRepository purchaseTransactionRepository;
     private final ShopItemRepository shopItemRepository;
     private final ObjectMapper objectMapper;
+    private final com.nqt.shop.infrastructure.security.CurrentUserProvider currentUserProvider;
 
     private final ShopWalletInputPort shopWalletInputPort;
     private final SubscriptionInputPort subscriptionInputPort;
@@ -66,6 +67,7 @@ public class CashflowInteractor implements CashflowInputPort {
             PurchaseTransactionRepository purchaseTransactionRepository,
             ShopItemRepository shopItemRepository,
             ObjectMapper objectMapper,
+            com.nqt.shop.infrastructure.security.CurrentUserProvider currentUserProvider,
             @Lazy ShopWalletInputPort shopWalletInputPort,
             @Lazy SubscriptionInputPort subscriptionInputPort) {
         this.cashflowRecordRepository = cashflowRecordRepository;
@@ -77,6 +79,7 @@ public class CashflowInteractor implements CashflowInputPort {
         this.purchaseTransactionRepository = purchaseTransactionRepository;
         this.shopItemRepository = shopItemRepository;
         this.objectMapper = objectMapper;
+        this.currentUserProvider = currentUserProvider;
         this.shopWalletInputPort = shopWalletInputPort;
         this.subscriptionInputPort = subscriptionInputPort;
     }
@@ -297,7 +300,9 @@ public class CashflowInteractor implements CashflowInputPort {
 
         String desc = String.format("Mua skin [%s] trong Shop bằng Ruby", item.getName());
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = (currentUserProvider != null && currentUserProvider.getCustomTimestamp().isPresent())
+                ? currentUserProvider.getCustomTimestamp().get()
+                : LocalDateTime.now();
         CashflowRecordEntity entity = CashflowRecordEntity.builder()
                 .transactionCode(txCode)
                 .type("SHOP_PURCHASE")

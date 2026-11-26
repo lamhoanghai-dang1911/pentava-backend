@@ -113,14 +113,14 @@ public class OnboardingInteractor implements OnboardingInputPort {
     protected Long persistOnboardingResult(Long userId, String email, OnboardingRequestDTO dto, DiagnosticReportDTO diagnostic) {
         String currentGoalName = dto.getPrimaryGoal();
 
-        // Tạo goal mới trước để lấy goalId gắn cho 60 task
-        LocalDate goalStart = today();
+        LocalDateTime createdTime = dto.getCreatedAt() != null ? dto.getCreatedAt() : LocalDateTime.now(VN_ZONE);
+        LocalDate goalStart = createdTime.toLocalDate();
         UserGoal primaryGoal = UserGoal.builder()
                 .userId(userId)
                 .userEmail(email)
                 .goalName(currentGoalName)
                 .status(GoalStatus.IN_PROGRESS)
-                .createdAt(LocalDateTime.now(VN_ZONE))
+                .createdAt(createdTime)
                 .startDate(goalStart)
                 .endDate(goalStart.plusDays(GOAL_DURATION_DAYS - 1))
                 .build();
@@ -138,7 +138,7 @@ public class OnboardingInteractor implements OnboardingInputPort {
             profile = UserProfile.builder()
                     .userEmail(email)
                     .userId(userId)
-                    .createdAt(LocalDateTime.now())
+                    .createdAt(createdTime)
                     .build();
         }
         profile.setUserId(userId);

@@ -18,4 +18,5 @@ public class QuickSeedUserRequestDTO {
 
     private String password;
     private String name;
+    private java.time.LocalDateTime createdAt;
 }

@@ -30,6 +30,7 @@ public class SubscriptionInteractor implements SubscriptionInputPort {
     private final UserSubscriptionRepository userSubscriptionRepository;
     private final SubscriptionOrderRepository subscriptionOrderRepository;
     private final UserWalletRepository userWalletRepository;
+    private final com.nqt.shop.infrastructure.security.CurrentUserProvider currentUserProvider;
     @org.springframework.context.annotation.Lazy
     private final com.nqt.shop.usecase.boundary.CashflowInputPort cashflowInputPort;
 
@@ -113,6 +114,10 @@ public class SubscriptionInteractor implements SubscriptionInputPort {
         // Sinh mã giao dịch PENTAVA + 6 chữ số ngẫu nhiên
         String txCode = "PENTAVA" + (100000 + RANDOM.nextInt(900000));
 
+        LocalDateTime createdTime = currentUserProvider != null
+                ? currentUserProvider.getCustomTimestamp().orElse(LocalDateTime.now())
+                : LocalDateTime.now();
+
         SubscriptionOrderEntity order = SubscriptionOrderEntity.builder()
                 .userId(userId)
                 .plan(plan)
@@ -123,7 +128,7 @@ public class SubscriptionInteractor implements SubscriptionInputPort {
                 .bankCode(sepayBankCode)
                 .accountNumber(sepayAccountNumber)
                 .accountName(sepayAccountName)
-                .createdAt(LocalDateTime.now())
+                .createdAt(createdTime)
                 .build();
 
         // Tạo VietQR SePay URL
@@ -200,7 +205,9 @@ public class SubscriptionInteractor implements SubscriptionInputPort {
     }
 
     private void processOrderActivation(SubscriptionOrderEntity order, String referenceCode) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = (currentUserProvider != null && currentUserProvider.getCustomTimestamp().isPresent())
+                ? currentUserProvider.getCustomTimestamp().get()
+                : (order.getCreatedAt() != null ? order.getCreatedAt().plusMinutes(2) : LocalDateTime.now());
         order.setStatus(TopupStatus.SUCCESS);
         order.setCompletedAt(now);
         order.setSepayReferenceCode(referenceCode);

@@ -38,6 +38,7 @@ public class ShopWalletInteractor implements ShopWalletInputPort {
     private final TopupTransactionRepository topupTransactionRepository;
     private final com.nqt.shop.infrastructure.persistence.repository.SubscriptionOrderRepository subscriptionOrderRepository;
     private final com.nqt.shop.usecase.boundary.SubscriptionInputPort subscriptionInputPort;
+    private final com.nqt.shop.infrastructure.security.CurrentUserProvider currentUserProvider;
     @org.springframework.context.annotation.Lazy
     private final com.nqt.shop.usecase.boundary.CashflowInputPort cashflowInputPort;
 
@@ -185,6 +186,10 @@ public class ShopWalletInteractor implements ShopWalletInputPort {
         // Sinh mã giao dịch: ví dụ PENTAVA849201
         String txCode = "PENTAVA" + (100000 + RANDOM.nextInt(900000));
 
+        LocalDateTime createdTime = currentUserProvider != null
+                ? currentUserProvider.getCustomTimestamp().orElse(LocalDateTime.now())
+                : LocalDateTime.now();
+
         TopupTransactionEntity tx = TopupTransactionEntity.builder()
                 .userId(userId)
                 .transactionCode(txCode)
@@ -197,7 +202,7 @@ public class ShopWalletInteractor implements ShopWalletInputPort {
                 .bankCode(sepayBankCode)
                 .accountNumber(sepayAccountNumber)
                 .accountName(sepayAccountName)
-                .createdAt(LocalDateTime.now())
+                .createdAt(createdTime)
                 .build();
 
         TopupTransactionEntity savedTx = topupTransactionRepository.save(tx);
@@ -305,8 +310,12 @@ public class ShopWalletInteractor implements ShopWalletInputPort {
         }
 
         // Thành công: Cập nhật trạng thái và cộng Ruby vào ví
+        LocalDateTime completedTime = (currentUserProvider != null && currentUserProvider.getCustomTimestamp().isPresent())
+                ? currentUserProvider.getCustomTimestamp().get()
+                : (tx.getCreatedAt() != null ? tx.getCreatedAt().plusMinutes(2) : LocalDateTime.now());
+
         tx.setStatus(TopupStatus.SUCCESS);
-        tx.setCompletedAt(LocalDateTime.now());
+        tx.setCompletedAt(completedTime);
         tx.setSepayReferenceCode(payload.getReferenceCode());
         topupTransactionRepository.save(tx);
 
@@ -331,8 +340,12 @@ public class ShopWalletInteractor implements ShopWalletInputPort {
             return;
         }
 
+        LocalDateTime completedTime = (currentUserProvider != null && currentUserProvider.getCustomTimestamp().isPresent())
+                ? currentUserProvider.getCustomTimestamp().get()
+                : (tx.getCreatedAt() != null ? tx.getCreatedAt().plusMinutes(2) : LocalDateTime.now());
+
         tx.setStatus(TopupStatus.SUCCESS);
-        tx.setCompletedAt(LocalDateTime.now());
+        tx.setCompletedAt(completedTime);
         topupTransactionRepository.save(tx);
 
         creditRubyToUser(tx.getUserId(), tx.getRubyAmount());

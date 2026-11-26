@@ -391,6 +391,8 @@ public class AuthInteractor implements RegisterInputPort, LoginInputPort, Google
                 ? requestDTO.getName().trim()
                 : email.split("@")[0];
 
+        LocalDateTime createdTime = requestDTO.getCreatedAt() != null ? requestDTO.getCreatedAt() : LocalDateTime.now();
+
         User newUser = User.builder()
                 .email(email)
                 .password(passwordEncoder.encode(password))
@@ -401,7 +403,7 @@ public class AuthInteractor implements RegisterInputPort, LoginInputPort, Google
                 .otpExpiryTime(null)
                 .isVerified(true)
                 .hasCompletedOnboarding(false)
-                .createdAt(LocalDateTime.now())
+                .createdAt(createdTime)
                 .build();
 
         User saved = userRepository.save(newUser);

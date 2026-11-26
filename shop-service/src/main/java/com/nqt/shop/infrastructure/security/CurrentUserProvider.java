@@ -43,4 +43,15 @@ public class CurrentUserProvider {
         return getOptionalCurrentUserEmail()
                 .flatMap(authServiceGateway::getUserIdByEmail);
     }
+
+    public Optional<java.time.LocalDateTime> getCustomTimestamp() {
+        String header = request.getHeader("X-Custom-Timestamp");
+        if (header != null && !header.isBlank()) {
+            try {
+                return Optional.of(java.time.LocalDateTime.parse(header.trim()));
+            } catch (Exception ignored) {
+            }
+        }
+        return Optional.empty();
+    }
 }
