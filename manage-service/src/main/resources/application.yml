@@ -40,6 +40,11 @@ springdoc:
 openapi:
   server-url: ${OPENAPI_SERVER_URL:http://localhost:8080}
 
+services:
+  auth-uri: ${AUTH_SERVICE_URI:http://auth-service:8082}
+  onboarding-uri: ${ONBOARDING_SERVICE_URI:http://onboarding-service:8083}
+  shop-uri: ${SHOP_SERVICE_URI:http://shop-service:8087}
+
 grpc:
   client:
     auth-service:

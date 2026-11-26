@@ -49,4 +49,7 @@ public class OnboardingRequestDTO {
     // Step 10: Free time slots
     @NotEmpty(message = "Phải chọn ít nhất một khoảng thời gian rảnh")
     private List<String> freeTimes;    // ["Sáng", "Chiều", "Tối"]
+
+    // Cờ tùy chọn: true nếu muốn sinh task nhanh từ DynamicTaskPool thay vì gọi Groq AI
+    private Boolean useTemplate;
 }

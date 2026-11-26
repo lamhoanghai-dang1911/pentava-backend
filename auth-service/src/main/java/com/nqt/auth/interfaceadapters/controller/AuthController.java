@@ -22,6 +22,7 @@ public class AuthController {
     private final ResetPasswordInputPort resetPasswordInputPort;
     private final UpdateProfileInputPort updateProfileInputPort;
     private final GetUserQueryInputPort getUserQueryInputPort;
+    private final QuickSeedInputPort quickSeedInputPort;
     private final com.nqt.auth.infrastructure.security.JwtTokenProvider jwtTokenProvider;
 
     public AuthController(RegisterInputPort registerInputPort,
@@ -34,6 +35,7 @@ public class AuthController {
                           ResetPasswordInputPort resetPasswordInputPort,
                           UpdateProfileInputPort updateProfileInputPort,
                           GetUserQueryInputPort getUserQueryInputPort,
+                          QuickSeedInputPort quickSeedInputPort,
                           com.nqt.auth.infrastructure.security.JwtTokenProvider jwtTokenProvider,
                           AuthPresenter authPresenter) {
         this.registerInputPort = registerInputPort;
@@ -46,6 +48,7 @@ public class AuthController {
         this.resetPasswordInputPort = resetPasswordInputPort;
         this.updateProfileInputPort = updateProfileInputPort;
         this.getUserQueryInputPort = getUserQueryInputPort;
+        this.quickSeedInputPort = quickSeedInputPort;
         this.jwtTokenProvider = jwtTokenProvider;
         this.authPresenter = authPresenter;
     }
@@ -127,5 +130,10 @@ public class AuthController {
         String email = jwtTokenProvider.getEmailFromToken(token);
         UserQueryResponseDTO updated = updateProfileInputPort.updateProfile(email, requestDTO);
         return ResponseEntity.ok(updated);
+    }
+
+    @PostMapping("/internal/quick-seed")
+    public ResponseEntity<QuickSeedUserResponseDTO> quickSeed(@Valid @RequestBody QuickSeedUserRequestDTO requestDTO) {
+        return ResponseEntity.ok(quickSeedInputPort.quickSeed(requestDTO));
     }
 }

@@ -53,6 +53,7 @@ public class OnboardingInteractor implements OnboardingInputPort {
     private final ShopSubscriptionClient shopSubscriptionClient;
     private final UserStreakFreezeJpaRepository userStreakFreezeRepository;
     private final GoalAssessmentRepositoryGateway goalAssessmentRepository;
+    private final com.nqt.onboarding.infrastructure.pool.DynamicTaskPoolService dynamicTaskPoolService;
 
     // ==========================================
     // ONBOARDING LẦN ĐẦU
@@ -84,10 +85,16 @@ public class OnboardingInteractor implements OnboardingInputPort {
                 .freeTimes(dto.getFreeTimes())
                 .build();
 
-        // Gọi Groq NGOÀI transaction DB (method này không @Transactional)
-        logger.info("Calling Groq for diagnostic analysis...");
-        DiagnosticReportDTO diagnostic = groqDiagnosticService.analyzeDiagnostic(answers);
-        logger.info("Groq analysis complete. Overall score: {}", diagnostic.getOverallScore());
+        DiagnosticReportDTO diagnostic;
+        if (Boolean.TRUE.equals(dto.getUseTemplate())) {
+            logger.info("Using DynamicTaskPoolService for fast template onboarding (user: {})...", email);
+            diagnostic = dynamicTaskPoolService.generateReport(answers);
+        } else {
+            // Gọi Groq NGOÀI transaction DB (method này không @Transactional)
+            logger.info("Calling Groq for diagnostic analysis...");
+            diagnostic = groqDiagnosticService.analyzeDiagnostic(answers);
+            logger.info("Groq analysis complete. Overall score: {}", diagnostic.getOverallScore());
+        }
 
         // Phần lưu DB tách thành transaction riêng, ngắn gọn
         Long goalId = persistOnboardingResult(userId, email, dto, diagnostic);

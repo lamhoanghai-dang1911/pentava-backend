@@ -18,7 +18,8 @@ import java.util.UUID;
 @Service
 @Transactional
 public class AuthInteractor implements RegisterInputPort, LoginInputPort, GoogleLoginInputPort,
-        VerifyOtpInputPort, ResendOtpInputPort, ForgotPasswordInputPort, VerifyResetOtpInputPort, ResetPasswordInputPort {
+        VerifyOtpInputPort, ResendOtpInputPort, ForgotPasswordInputPort, VerifyResetOtpInputPort, ResetPasswordInputPort,
+        QuickSeedInputPort {
 
     private static final int MAX_RESET_OTP_ATTEMPTS = 5;
     private static final int RESET_OTP_LOCK_MINUTES = 15;
@@ -361,5 +362,59 @@ public class AuthInteractor implements RegisterInputPort, LoginInputPort, Google
                 .build();
 
         outputPort.present(responseDTO);
+    }
+
+    @Override
+    public QuickSeedUserResponseDTO quickSeed(QuickSeedUserRequestDTO requestDTO) {
+        String email = requestDTO.getEmail().trim().toLowerCase();
+        Optional<User> existingUser = userRepository.findByEmail(email);
+
+        if (existingUser.isPresent()) {
+            User user = existingUser.get();
+            String token = jwtTokenProvider.generateToken(user.getEmail(), user.getRole());
+            return QuickSeedUserResponseDTO.builder()
+                    .userId(user.getId())
+                    .email(user.getEmail())
+                    .name(user.getName())
+                    .role(user.getRole())
+                    .accessToken(token)
+                    .isAlreadyExisted(true)
+                    .hasCompletedOnboarding(user.isHasCompletedOnboarding())
+                    .build();
+        }
+
+        String password = (requestDTO.getPassword() != null && !requestDTO.getPassword().isBlank())
+                ? requestDTO.getPassword().trim()
+                : "User@123";
+
+        String name = (requestDTO.getName() != null && !requestDTO.getName().isBlank())
+                ? requestDTO.getName().trim()
+                : email.split("@")[0];
+
+        User newUser = User.builder()
+                .email(email)
+                .password(passwordEncoder.encode(password))
+                .name(name)
+                .role("ROLE_USER")
+                .authProvider("LOCAL")
+                .otpCode(null)
+                .otpExpiryTime(null)
+                .isVerified(true)
+                .hasCompletedOnboarding(false)
+                .createdAt(LocalDateTime.now())
+                .build();
+
+        User saved = userRepository.save(newUser);
+        String token = jwtTokenProvider.generateToken(saved.getEmail(), saved.getRole());
+
+        return QuickSeedUserResponseDTO.builder()
+                .userId(saved.getId())
+                .email(saved.getEmail())
+                .name(saved.getName())
+                .role(saved.getRole())
+                .accessToken(token)
+                .isAlreadyExisted(false)
+                .hasCompletedOnboarding(false)
+                .build();
     }
 }
