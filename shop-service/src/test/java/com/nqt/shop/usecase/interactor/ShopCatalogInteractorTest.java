@@ -2,6 +2,7 @@ package com.nqt.shop.usecase.interactor;
 
 import com.nqt.shop.infrastructure.persistence.entity.ShopItemEntity;
 import com.nqt.shop.infrastructure.persistence.repository.ShopItemRepository;
+import com.nqt.shop.infrastructure.storage.SupabaseShopSignedUrlService;
 import com.nqt.shop.usecase.boundary.SkinServiceGateway;
 import com.nqt.shop.usecase.dto.ShopItemResponseDTO;
 import com.nqt.shop.usecase.dto.ShopThumbnailResponseDTO;
@@ -16,6 +17,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -26,6 +28,9 @@ class ShopCatalogInteractorTest {
 
     @Mock
     private SkinServiceGateway skinServiceGateway;
+
+    @Mock
+    private SupabaseShopSignedUrlService supabaseShopSignedUrlService;
 
     @InjectMocks
     private ShopCatalogInteractor shopCatalogInteractor;
@@ -38,6 +43,7 @@ class ShopCatalogInteractorTest {
     void setUp() {
         ReflectionTestUtils.setField(shopCatalogInteractor, "supabaseUrl", SUPABASE_URL);
         ReflectionTestUtils.setField(shopCatalogInteractor, "thumbnailBucket", THUMBNAIL_BUCKET);
+        when(supabaseShopSignedUrlService.createSignedUrl(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test

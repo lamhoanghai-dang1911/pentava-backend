@@ -7,6 +7,7 @@ import com.nqt.shop.infrastructure.persistence.entity.UserWalletEntity;
 import com.nqt.shop.infrastructure.persistence.repository.TopupTransactionRepository;
 import com.nqt.shop.infrastructure.persistence.repository.UserWalletRepository;
 import com.nqt.shop.usecase.dto.RubyTopupPricingResponseDTO;
+import com.nqt.shop.usecase.dto.SepayWebhookPayloadDTO;
 import com.nqt.shop.usecase.dto.TopupInitRequestDTO;
 import com.nqt.shop.usecase.dto.TopupInitResponseDTO;
 import org.junit.jupiter.api.BeforeEach;
@@ -194,9 +195,9 @@ class ShopWalletInteractorTest {
                 .rubyBalance(50)
                 .build();
 
-        when(topupTransactionRepository.findByTransactionCode("PENTAVA123456"))
+        when(topupTransactionRepository.findByTransactionCodeForUpdate("PENTAVA123456"))
                 .thenReturn(Optional.of(tx));
-        when(userWalletRepository.findByUserId(100L))
+        when(userWalletRepository.findByUserIdForUpdate(100L))
                 .thenReturn(Optional.of(wallet));
 
         shopWalletInteractor.mockConfirmTopup("PENTAVA123456");
@@ -204,5 +205,122 @@ class ShopWalletInteractorTest {
         assertEquals(TopupStatus.SUCCESS, tx.getStatus());
         assertEquals(170, wallet.getRubyBalance());
         verify(userWalletRepository, times(1)).save(wallet);
+    }
+
+    @Test
+    void testHandleSepayWebhookRejectsBearerBypass() {
+        SepayWebhookPayloadDTO payload = SepayWebhookPayloadDTO.builder()
+                .transferType("in")
+                .content("PENTAVA123456")
+                .transferAmount(100000L)
+                .build();
+
+        assertThrows(IllegalStateException.class,
+                () -> shopWalletInteractor.handleSepayWebhook(payload, "Bearer arbitrary-fake-token"));
+        verifyNoInteractions(topupTransactionRepository, userWalletRepository);
+    }
+
+    @Test
+    void testHandleSepayWebhookRejectsInvalidApiKey() {
+        SepayWebhookPayloadDTO payload = SepayWebhookPayloadDTO.builder()
+                .transferType("in")
+                .content("PENTAVA123456")
+                .transferAmount(100000L)
+                .build();
+
+        assertThrows(IllegalStateException.class,
+                () -> shopWalletInteractor.handleSepayWebhook(payload, "Apikey wrong-key"));
+        verifyNoInteractions(topupTransactionRepository, userWalletRepository);
+    }
+
+    @Test
+    void testHandleSepayWebhookSuccessAndCreditsWallet() {
+        TopupTransactionEntity tx = TopupTransactionEntity.builder()
+                .id(1L)
+                .userId(100L)
+                .transactionCode("PENTAVA123456")
+                .amountVnd(100000L)
+                .rubyAmount(50L)
+                .status(TopupStatus.PENDING)
+                .build();
+
+        UserWalletEntity wallet = UserWalletEntity.builder()
+                .id(10L)
+                .userId(100L)
+                .rubyBalance(20L)
+                .build();
+
+        SepayWebhookPayloadDTO payload = SepayWebhookPayloadDTO.builder()
+                .transferType("in")
+                .content("Chuyen khoan PENTAVA123456")
+                .transferAmount(100000L)
+                .referenceCode("FT2612120001")
+                .build();
+
+        when(topupTransactionRepository.findByTransactionCodeForUpdate("PENTAVA123456"))
+                .thenReturn(Optional.of(tx));
+        when(userWalletRepository.findByUserIdForUpdate(100L))
+                .thenReturn(Optional.of(wallet));
+
+        shopWalletInteractor.handleSepayWebhook(payload, "Apikey test-key");
+
+        assertEquals(TopupStatus.SUCCESS, tx.getStatus());
+        assertEquals("FT2612120001", tx.getSepayReferenceCode());
+        assertEquals(70L, wallet.getRubyBalance());
+        verify(topupTransactionRepository, times(1)).save(tx);
+        verify(userWalletRepository, times(1)).save(wallet);
+    }
+
+    @Test
+    void testHandleSepayWebhookIdempotentOnDuplicateCallback() {
+        TopupTransactionEntity alreadyCompletedTx = TopupTransactionEntity.builder()
+                .id(1L)
+                .userId(100L)
+                .transactionCode("PENTAVA123456")
+                .amountVnd(100000L)
+                .rubyAmount(50L)
+                .status(TopupStatus.SUCCESS)
+                .build();
+
+        SepayWebhookPayloadDTO payload = SepayWebhookPayloadDTO.builder()
+                .transferType("in")
+                .content("PENTAVA123456")
+                .transferAmount(100000L)
+                .build();
+
+        when(topupTransactionRepository.findByTransactionCodeForUpdate("PENTAVA123456"))
+                .thenReturn(Optional.of(alreadyCompletedTx));
+
+        shopWalletInteractor.handleSepayWebhook(payload, "Apikey test-key");
+
+        verify(topupTransactionRepository, never()).save(any());
+        verify(userWalletRepository, never()).save(any());
+    }
+
+    @Test
+    void testHandleSepayWebhookIgnoresUnderpayment() {
+        TopupTransactionEntity tx = TopupTransactionEntity.builder()
+                .id(1L)
+                .userId(100L)
+                .transactionCode("PENTAVA123456")
+                .amountVnd(100000L)
+                .rubyAmount(50L)
+                .status(TopupStatus.PENDING)
+                .build();
+
+        SepayWebhookPayloadDTO payload = SepayWebhookPayloadDTO.builder()
+                .transferType("in")
+                .content("PENTAVA123456")
+                .transferAmount(50000L)
+                .build();
+
+        when(topupTransactionRepository.findByTransactionCodeForUpdate("PENTAVA123456"))
+                .thenReturn(Optional.of(tx));
+
+        shopWalletInteractor.handleSepayWebhook(payload, "Apikey test-key");
+
+        assertEquals(TopupStatus.PENDING, tx.getStatus());
+        verify(topupTransactionRepository, never()).save(any());
+        verify(userWalletRepository, never()).save(any());
     }
 }

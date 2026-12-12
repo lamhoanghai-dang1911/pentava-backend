@@ -13,9 +13,9 @@ pipeline {
         // ID của Credential SSH đã lưu trong Jenkins (loại: SSH Username with private key)
         SSH_CREDENTIAL_ID = 'pentava-vps-ssh-key'
 
-        // Cấu hình thông tin máy chủ VPS của bạn
-        VPS_HOST          = '42.96.2.76'        // IP máy chủ VPS
-        VPS_USER          = 'root'              // User SSH (thường là root hoặc ubuntu)
+        // Thông tin máy chủ VPS được nạp từ Jenkins Credentials (loại: Secret text) để không hardcode trong Git
+        VPS_HOST          = credentials('pentava-vps-host')
+        VPS_USER          = credentials('pentava-vps-user')
         VPS_PORT          = '22'                // Cổng SSH của VPS
         VPS_DEPLOY_PATH   = '/opt/pentava'      // Thư mục lưu mã nguồn backend trên VPS
         GIT_REPO_URL      = 'https://github.com/lamhoanghai-dang1911/pentava-backend.git'

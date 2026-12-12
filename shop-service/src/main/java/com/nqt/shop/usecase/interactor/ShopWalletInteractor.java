@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -244,19 +245,10 @@ public class ShopWalletInteractor implements ShopWalletInputPort {
     public void handleSepayWebhook(SepayWebhookPayloadDTO payload, String authHeader) {
         log.info("Received SePay webhook: {}", payload);
 
-        // Kiểm tra API Key từ SePay header nếu đã được cấu hình khác giá trị
-        // placeholder
+        // Xác thực API Key từ SePay header (constant-time comparison, không log secret)
         if (sepayApiKey != null && !sepayApiKey.isBlank() && !"your_sepay_api_key_here".equals(sepayApiKey)) {
-            String expected = "Apikey " + sepayApiKey;
-            boolean isSepayApiKey = authHeader != null && (authHeader.trim().equalsIgnoreCase(expected)
-                    || authHeader.trim().equalsIgnoreCase(sepayApiKey)
-                    || authHeader.trim().contains(sepayApiKey));
-            // Cho phép cả Bearer token khi dev/tester test trực tiếp trên Swagger UI
-            boolean isBearerToken = authHeader != null && authHeader.trim().startsWith("Bearer ");
-
-            if (!isSepayApiKey && !isBearerToken) {
-                log.warn("Unauthorized SePay webhook call. Expected header: {} hoặc Bearer token, Actual: {}", expected,
-                        authHeader);
+            if (!isValidSepayAuthHeader(authHeader)) {
+                log.warn("Unauthorized SePay webhook call rejected (missing or invalid Authorization header)");
                 throw new IllegalStateException("Unauthorized SePay Webhook");
             }
         }
@@ -278,12 +270,13 @@ public class ShopWalletInteractor implements ShopWalletInputPort {
         }
 
         String finalTxCode = foundCode.toUpperCase();
-        TopupTransactionEntity tx = topupTransactionRepository.findByTransactionCode(finalTxCode)
+        // Khóa bản ghi giao dịch bằng PESSIMISTIC_WRITE (SELECT ... FOR UPDATE) để chống race condition khi SePay retry đồng thời
+        TopupTransactionEntity tx = topupTransactionRepository.findByTransactionCodeForUpdate(finalTxCode)
                 .orElse(null);
 
         if (tx == null) {
             com.nqt.shop.infrastructure.persistence.entity.SubscriptionOrderEntity subOrder = subscriptionOrderRepository
-                    .findByTransactionCode(finalTxCode)
+                    .findByTransactionCodeForUpdate(finalTxCode)
                     .orElse(null);
 
             if (subOrder != null) {
@@ -332,7 +325,7 @@ public class ShopWalletInteractor implements ShopWalletInputPort {
     @Override
     @Transactional
     public void mockConfirmTopup(String transactionCode) {
-        TopupTransactionEntity tx = topupTransactionRepository.findByTransactionCode(transactionCode.toUpperCase())
+        TopupTransactionEntity tx = topupTransactionRepository.findByTransactionCodeForUpdate(transactionCode.toUpperCase())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy giao dịch: " + transactionCode));
 
         if (tx.getStatus() == TopupStatus.SUCCESS) {
@@ -378,7 +371,7 @@ public class ShopWalletInteractor implements ShopWalletInputPort {
     }
 
     private void creditRubyToUser(Long userId, long rubyAmount) {
-        UserWalletEntity wallet = userWalletRepository.findByUserId(userId)
+        UserWalletEntity wallet = userWalletRepository.findByUserIdForUpdate(userId)
                 .orElseGet(() -> UserWalletEntity.builder()
                         .userId(userId)
                         .rubyBalance(0)
@@ -388,6 +381,21 @@ public class ShopWalletInteractor implements ShopWalletInputPort {
         wallet.setRubyBalance(wallet.getRubyBalance() + rubyAmount);
         wallet.setUpdatedAt(LocalDateTime.now());
         userWalletRepository.save(wallet);
+    }
+
+    private boolean isValidSepayAuthHeader(String authHeader) {
+        if (authHeader == null || authHeader.isBlank()) {
+            return false;
+        }
+        String trimmed = authHeader.trim();
+        String providedKey = trimmed;
+        if (trimmed.length() > 7 && trimmed.regionMatches(true, 0, "Apikey ", 0, 7)) {
+            providedKey = trimmed.substring(7).trim();
+        }
+        return MessageDigest.isEqual(
+                providedKey.getBytes(StandardCharsets.UTF_8),
+                sepayApiKey.getBytes(StandardCharsets.UTF_8)
+        );
     }
 
     private String extractTransactionCode(String content) {

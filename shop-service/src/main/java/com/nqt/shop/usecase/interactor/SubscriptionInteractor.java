@@ -175,7 +175,7 @@ public class SubscriptionInteractor implements SubscriptionInputPort {
             throw new IllegalArgumentException("Mã giao dịch không hợp lệ");
         }
 
-        SubscriptionOrderEntity order = subscriptionOrderRepository.findByTransactionCode(transactionCode.trim().toUpperCase())
+        SubscriptionOrderEntity order = subscriptionOrderRepository.findByTransactionCodeForUpdate(transactionCode.trim().toUpperCase())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng với mã giao dịch: " + transactionCode));
 
         if (order.getStatus() == TopupStatus.SUCCESS) {
@@ -287,7 +287,7 @@ public class SubscriptionInteractor implements SubscriptionInputPort {
 
     private void creditRubyToUser(Long userId, long rubyAmount) {
         if (rubyAmount <= 0) return;
-        UserWalletEntity wallet = userWalletRepository.findByUserId(userId)
+        UserWalletEntity wallet = userWalletRepository.findByUserIdForUpdate(userId)
                 .orElseGet(() -> UserWalletEntity.builder()
                         .userId(userId)
                         .rubyBalance(0L)

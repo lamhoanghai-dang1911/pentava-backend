@@ -49,8 +49,8 @@ public class ShopPurchaseInteractor implements ShopPurchaseInputPort {
             throw new ItemAlreadyOwnedException("Bạn đã sở hữu skin '" + item.getName() + "' rồi!");
         }
 
-        // Kiểm tra số dư ví
-        UserWalletEntity wallet = userWalletRepository.findByUserId(userId)
+        // Khóa bản ghi ví (PESSIMISTIC_WRITE) để chống double-spend khi có nhiều request mua đồng thời
+        UserWalletEntity wallet = userWalletRepository.findByUserIdForUpdate(userId)
                 .orElseGet(() -> UserWalletEntity.builder()
                         .userId(userId)
                         .rubyBalance(0)
